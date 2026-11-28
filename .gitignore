@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.o
+*.elf
+*.hex
+*.bin
+.env
+build/

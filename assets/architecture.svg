@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 420" role="img" aria-labelledby="title desc">
+<title id="title">AquaSense system and simulation paths</title>
+<desc id="desc">Four sensors feed the Uno. Serial CSV goes to ESP32 for local display and routing intent. Experimental Python scoring and browser presentation are separate demo paths.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path fill="#398ba8" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect width="1100" height="420" rx="20" fill="#102335"/>
+<g font-family="system-ui,sans-serif">
+<text x="35" y="49" fill="#fff" font-size="28" font-weight="700">AquaSense · Prototype architecture</text>
+<text x="35" y="83" fill="#9fd5e8" font-size="16">Recovered sensor and device path</text>
+<g fill="#17384b" stroke="#398ba8">
+<rect x="35" y="112" width="210" height="122" rx="10"/><rect x="292" y="112" width="170" height="122" rx="10"/><rect x="555" y="112" width="210" height="122" rx="10"/><rect x="817" y="112" width="248" height="122" rx="10"/>
+</g>
+<g fill="#fff" font-size="18" font-weight="600"><text x="52" y="144">Sensors</text><text x="309" y="144">Arduino Uno</text><text x="572" y="144">ESP32 Dev Module</text><text x="834" y="144">Local outputs</text></g>
+<g fill="#cfe6ef" font-size="15">
+<text x="52" y="172">Ultrasonic · IR edges</text><text x="52" y="195">Soil ADC · DHT11</text>
+<text x="309" y="172">Sample and count</text><text x="309" y="195">Format 5 CSV fields</text>
+<text x="572" y="172">Parse UART frames</text><text x="572" y="195">Run timed leak demo</text>
+<text x="834" y="172">LCD · LEDs · HTTP status</text><text x="834" y="195">Servo-angle intent log</text>
+</g>
+<g stroke="#398ba8" stroke-width="3" marker-end="url(#arrow)"><path d="M246 188h42"/><path d="M463 188h88"/><path d="M767 188h46"/></g>
+<text x="474" y="171" fill="#9fd5e8" font-size="13">9,600 baud</text>
+<path d="M35 263H1065" stroke="#426171" stroke-dasharray="5 5"/>
+<text x="35" y="294" fill="#9fd5e8" font-size="16">Separate software experiments</text>
+<rect x="35" y="313" width="500" height="75" rx="10" fill="#193244"/>
+<rect x="565" y="313" width="500" height="75" rx="10" fill="#193244"/>
+<g fill="#fff" font-size="17" font-weight="600"><text x="53" y="343">Python experiment</text><text x="582" y="343">Browser presentation demo</text></g>
+<g fill="#cfe6ef" font-size="15"><text x="53" y="370">Synthetic three-zone flow → adaptive score → suggested action</text><text x="582" y="370">Scenario timer or buttons → allocation and modeled impact</text></g>
+</g></svg>

@@ -1,0 +1,285 @@
+#include <WiFi.h>
+#include <WebServer.h>
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+#include <time.h>
+#include <ESP32Servo.h>   // ✅ ADDED
+
+const char* ssid = "CONFIGURE_SSID";
+const char* password = "CONFIGURE_PASSWORD";
+
+WebServer server(80);
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+#define GREEN_LED 25
+#define RED_LED 26
+
+#define SERVO_PIN 13   // ✅ ADDED
+
+Servo valveServo;      // ✅ ADDED
+
+bool isLeakMode = false;
+
+int normalCount = 0;
+unsigned long leakStartTime = 0;
+bool autoLeakTriggered = false;
+
+String latestStatus = "System Starting";
+
+// Sensor values
+String distanceVal = "--";
+String dropVal = "--";
+String moistureVal = "--";
+String tempVal = "--";
+String humidityVal = "--";
+
+// LCD values
+String lcdLine1 = "Booting...";
+String lcdLine2 = "Please Wait";
+
+String anomalyStatus = "NORMAL";
+String timeString = "--:--";
+
+
+// ✅ SERVO FUNCTION (ADDED)
+void setZone(int zone) {
+
+  int angle = 90;
+
+  if (zone == 0) angle = 0;      // CLOSE
+  else if (zone == 1) angle = 45; // Cafeteria
+  else if (zone == 2) angle = 90; // Hostel
+
+  valveServo.write(angle);
+
+  Serial.print("ZONE → ");
+  Serial.print(zone);
+  Serial.print(" | ANGLE → ");
+  Serial.println(angle);
+}
+
+
+// ---------------- HTML PAGE ----------------
+// (UNCHANGED — KEEP YOUR CODE SAME)
+
+String webpage() {
+  String page = R"rawliteral(
+<!DOCTYPE html>
+<html>
+<head>
+<title>Smart Water Dashboard</title>
+<meta http-equiv="refresh" content="2">
+<style>
+body{
+    font-family: Arial;
+    background: linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+    text-align:center;
+    color:white;
+}
+.container{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+    gap:20px;
+    padding:20px;
+}
+.card{
+    background:white;
+    color:black;
+    width:250px;
+    padding:20px;
+    border-radius:15px;
+    box-shadow:0px 4px 15px rgba(0,0,0,0.3);
+}
+.card h2{
+    color:#007BFF;
+}
+</style>
+</head>
+<body>
+
+<h1>Smart Water Dashboard</h1>
+
+<div class="container">
+)rawliteral";
+
+  page += "<div class='card'><h2>Distance</h2><p>"+distanceVal+" cm</p></div>";
+  page += "<div class='card'><h2>Water Drops</h2><p>"+dropVal+"</p></div>";
+  page += "<div class='card'><h2>Soil Moisture</h2><p>"+moistureVal+"</p></div>";
+  page += "<div class='card'><h2>Temperature</h2><p>"+tempVal+" °C</p></div>";
+  page += "<div class='card'><h2>Humidity</h2><p>"+humidityVal+" %</p></div>";
+  page += "<div class='card'><h2>LCD</h2><p>"+lcdLine1+"<br>"+lcdLine2+"</p></div>";
+  page += "<div class='card'><h2>Status</h2><p>"+latestStatus+"</p></div>";
+  page += "<div class='card'><h2>Time</h2><p>"+timeString+"</p></div>";
+  page += "<div class='card'><h2>Anomaly</h2><p>"+anomalyStatus+"</p></div>";
+
+  page += "</div></body></html>";
+
+  return page;
+}
+
+void handleRoot() {
+  server.send(200, "text/html", webpage());
+}
+
+
+// ---------------- SETUP ----------------
+void setup() {
+  Serial.begin(9600);
+  Serial.setTimeout(50);
+
+  pinMode(GREEN_LED, OUTPUT);
+  pinMode(RED_LED, OUTPUT);
+
+  valveServo.attach(SERVO_PIN);   // ✅ ADDED
+  setZone(1);                     // ✅ DEFAULT POSITION
+
+  lcd.init();
+  lcd.backlight();
+  lcd.print("Booting...");
+
+  WiFi.begin(ssid, password);
+
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+  }
+
+  configTime(19800, 0, "pool.ntp.org");
+
+  struct tm timeinfo;
+  while (!getLocalTime(&timeinfo)) {
+    delay(500);
+  }
+
+  latestStatus = "System Ready";
+
+  server.on("/", handleRoot);
+  server.begin();
+}
+
+
+// ---------------- LOOP ----------------
+void loop() {
+
+  server.handleClient();
+
+  struct tm timeinfo;
+  if (getLocalTime(&timeinfo)) {
+    timeString = String(timeinfo.tm_hour) + ":" + String(timeinfo.tm_min);
+
+    Serial.print("TIME:");
+    Serial.println(timeString);
+  }
+
+  // SERIAL READ (UNCHANGED)
+  if (Serial.available()) {
+
+    String data = Serial.readStringUntil('\n');
+    data.trim();
+
+    if (data.length() == 0) return;
+
+    if (data.startsWith("CSV:")) {
+
+      data.remove(0,4);
+
+      int p1 = data.indexOf(',');
+      int p2 = data.indexOf(',', p1+1);
+      int p3 = data.indexOf(',', p2+1);
+      int p4 = data.indexOf(',', p3+1);
+      int p5 = data.indexOf(',', p4+1);
+
+      if (p1 > 0 && p2 > 0 && p3 > 0 && p4 > 0) {
+
+        distanceVal = data.substring(0,p1);
+        dropVal = data.substring(p1+1,p2);
+        moistureVal = data.substring(p2+1,p3);
+        tempVal = data.substring(p3+1,p4);
+        humidityVal = data.substring(p4+1,p5);
+
+        latestStatus = "Arduino Data Updated";
+      }
+    }
+
+    if (data.indexOf("ANOMALY:1") != -1) {
+      anomalyStatus = "ABNORMAL USAGE";
+    }
+    else if (data.indexOf("ANOMALY:0") != -1) {
+      anomalyStatus = "NORMAL";
+    }
+  }
+
+
+  // -------- EXISTING LOGIC --------
+
+  if (!isLeakMode) {
+    normalCount++;
+
+    if (normalCount >= 5) {
+      isLeakMode = true;
+      autoLeakTriggered = true;
+      leakStartTime = millis();
+      normalCount = 0;
+
+      latestStatus = "AUTO FAKE LEAK DETECTED";
+    }
+  }
+
+  if (isLeakMode) {
+
+    digitalWrite(GREEN_LED, LOW);
+    digitalWrite(RED_LED, HIGH);
+
+    setZone(0);   // ✅ CLOSE VALVE (LEAK)
+
+    lcd.clear();
+    lcd.setCursor(0,0);
+    lcd.print("Alert Status");
+
+    lcd.setCursor(0,1);
+    lcd.print("HOSTEL LED ON");
+
+    lcdLine1 = "Alert Status";
+    lcdLine2 = "HOSTEL LED ON";
+
+    latestStatus = "Alert Status - Leak Detected";
+
+    if (anomalyStatus == "ABNORMAL USAGE") {
+      lcd.clear();
+      lcd.setCursor(0,0);
+      lcd.print("ANOMALY ALERT");
+      lcd.setCursor(0,1);
+      lcd.print("Check Usage!");
+
+      setZone(2);  // ✅ REDIRECT TO HOSTEL
+    }
+
+    if(autoLeakTriggered && millis()-leakStartTime >= 5000){
+      isLeakMode = false;
+      autoLeakTriggered = false;
+      latestStatus = "Leak Resolved";
+    }
+
+  } 
+  else {
+
+    digitalWrite(GREEN_LED, HIGH);
+    digitalWrite(RED_LED, LOW);
+
+    setZone(1);   // ✅ NORMAL → CAFETERIA
+
+    lcd.clear();
+    lcd.setCursor(0,0);
+    lcd.print("Normal Status");
+
+    lcd.setCursor(0,1);
+    lcd.print("cafeteria LED ON");
+
+    lcdLine1 = "Normal Status";
+    lcdLine2 = "cafeteria LED ON";
+
+    latestStatus = "Normal Status";
+  }
+
+  delay(1000);
+}

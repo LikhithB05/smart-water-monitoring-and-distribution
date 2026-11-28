@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Smart Water Intelligence | Leak Detection System</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0b1120 0%, #111827 100%);
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', system-ui, sans-serif;
+            color: #f1f5f9;
+            padding: 20px 24px 40px;
+        }
+
+        h1 {
+            font-size: 2rem;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+            background: linear-gradient(135deg, #e2e8f0, #94a3b8);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            margin-bottom: 0.25rem;
+        }
+
+        .iframe-wrapper {
+            background: #0f172a;
+            border-radius: 20px;
+            padding: 12px;
+            margin: 20px 0 20px;
+            border: 1px solid #334155;
+        }
+
+        iframe {
+            width: 100%;
+            height: 460px;
+            border-radius: 16px;
+            background: #020617;
+            border: none;
+        }
+
+        .mode-indicators {
+            display: flex;
+            gap: 24px;
+            justify-content: center;
+            margin: 25px 0 15px;
+        }
+
+        .mode-pill {
+            padding: 12px 32px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 40px;
+            background: #1e293b;
+            color: #cbd5e1;
+            border: 1px solid #334155;
+            min-width: 180px;
+            letter-spacing: 0.3px;
+        }
+
+        .mode-pill.active-normal {
+            background: #15803d;
+            color: white;
+            border-color: #4ade80;
+            box-shadow: 0 0 12px rgba(34,197,94,0.3);
+        }
+
+        .mode-pill.active-leak {
+            background: #b91c1c;
+            color: white;
+            border-color: #f87171;
+            box-shadow: 0 0 12px rgba(239,68,68,0.4);
+            animation: pulseRed 1s infinite;
+        }
+
+        @keyframes pulseRed {
+            0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(239,68,68,0); }
+            100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+        }
+
+        .dashboard-grid {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 26px;
+            margin: 35px 0 30px;
+        }
+
+        .card {
+            background: rgba(255,255,255,0.96);
+            border-radius: 24px;
+            padding: 1.5rem 1.2rem;
+            width: 270px;
+            box-shadow: 0 25px 35px -12px rgba(0,0,0,0.3);
+            color: #0f172a;
+            transition: transform 0.2s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+        }
+
+        .card h2 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            border-left: 4px solid #3b82f6;
+            padding-left: 12px;
+            margin-bottom: 20px;
+            color: #0f172a;
+            letter-spacing: -0.2px;
+        }
+
+        .zone-stats p {
+            font-size: 1rem;
+            margin: 12px 0;
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 6px;
+            font-weight: 500;
+        }
+
+        .zone-stats span {
+            font-weight: 700;
+            color: #0284c7;
+        }
+
+        .status-text {
+            font-size: 1rem;
+            font-weight: 600;
+            padding: 12px;
+            border-radius: 40px;
+            text-align: center;
+        }
+
+        .status-normal {
+            background: #dcfce7;
+            color: #166534;
+            border-left: 4px solid #22c55e;
+        }
+
+        .status-leak {
+            background: #fee2e2;
+            color: #991b1b;
+            border-left: 4px solid #ef4444;
+            animation: shake 0.3s ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-4px); }
+            75% { transform: translateX(4px); }
+        }
+
+        .alert-msg, .redist-msg {
+            padding: 10px;
+            border-radius: 20px;
+            font-weight: 500;
+            text-align: center;
+            font-size: 0.9rem;
+        }
+
+        .stats-value {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #0284c7;
+        }
+
+        .stats-label {
+            font-size: 0.75rem;
+            color: #475569;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .health-bar-container {
+            background: #e2e8f0;
+            border-radius: 10px;
+            height: 8px;
+            margin: 10px 0;
+            overflow: hidden;
+        }
+
+        .health-bar {
+            background: #22c55e;
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+
+        .health-bar.warning {
+            background: #eab308;
+        }
+
+        .health-bar.critical {
+            background: #ef4444;
+        }
+
+        .prediction-text {
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-top: 8px;
+            text-align: center;
+        }
+
+        .chart-container {
+            background: #1e293b;
+            border-radius: 24px;
+            padding: 20px;
+            margin-top: 30px;
+        }
+
+        .chart-container h3 {
+            margin-bottom: 12px;
+            text-align: center;
+            color: #e2e8f0;
+            font-weight: 500;
+            font-size: 1.1rem;
+        }
+
+        canvas {
+            max-height: 320px;
+            width: 100%;
+            background: #ffffff;
+            border-radius: 20px;
+            padding: 16px;
+        }
+
+        .live-badge {
+            background: #0f172a;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 14px;
+            border-radius: 30px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            margin-bottom: 15px;
+            color: #a5f3fc;
+            letter-spacing: 0.3px;
+        }
+
+        .blink-green {
+            width: 8px;
+            height: 8px;
+            background-color: #10b981;
+            border-radius: 50%;
+            display: inline-block;
+            animation: pulseGreen 1.5s infinite;
+        }
+
+        @keyframes pulseGreen {
+            0% { opacity: 0.4; transform: scale(0.9);}
+            100% { opacity: 1; transform: scale(1.2);}
+        }
+
+        .force-leak-btn {
+            background: #dc2626;
+            color: white;
+            padding: 8px 18px;
+            border: none;
+            border-radius: 30px;
+            font-weight: 600;
+            cursor: pointer;
+            margin: 8px;
+            font-size: 0.8rem;
+            letter-spacing: 0.3px;
+            transition: opacity 0.2s;
+        }
+
+        .force-normal-btn {
+            background: #16a34a;
+            color: white;
+            padding: 8px 18px;
+            border: none;
+            border-radius: 30px;
+            font-weight: 600;
+            cursor: pointer;
+            margin: 8px;
+            font-size: 0.8rem;
+            letter-spacing: 0.3px;
+            transition: opacity 0.2s;
+        }
+
+        .force-leak-btn:hover, .force-normal-btn:hover {
+            opacity: 0.9;
+        }
+
+        .demo-badge {
+            background: #334155;
+            color: #facc15;
+            font-size: 0.65rem;
+            padding: 3px 10px;
+            border-radius: 16px;
+            display: inline-block;
+            margin-left: 10px;
+            font-weight: 500;
+        }
+
+        footer {
+            font-size: 0.7rem;
+            margin-top: 40px;
+            color: #5b6e8c;
+            text-align: center;
+            letter-spacing: 0.3px;
+        }
+
+        .button-container {
+            text-align: center;
+            margin: 10px 0;
+        }
+
+        .stats-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 8px;
+        }
+
+        .impact-badge {
+            background: #dcfce7;
+            color: #166534;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+<div style="text-align: center;">
+    <h1>AI Smart Water Intelligence Dashboard</h1>
+    <div class="live-badge">
+        <span class="blink-green"></span> LIVE SYNC · ESP32 TELEMETRY
+        <span class="demo-badge">DEMO MODE: TOGGLE 10S</span>
+    </div>
+</div>
+
+<div class="iframe-wrapper">
+    <iframe id="espFrame" src="http://esp32.invalid/" title="ESP32 Live Dashboard"></iframe>
+</div>
+
+<div class="mode-indicators">
+    <div id="normalModeBadge" class="mode-pill active-normal">NORMAL MODE</div>
+    <div id="leakModeBadge" class="mode-pill">LEAK MODE</div>
+</div>
+
+<div class="button-container">
+    <button class="force-normal-btn" onclick="manualSetNormal()">FORCE NORMAL MODE</button>
+    <button class="force-leak-btn" onclick="manualSetLeak()">FORCE LEAK MODE</button>
+</div>
+
+<div class="dashboard-grid">
+    <div class="card">
+        <h2>Zone Distribution</h2>
+        <div class="zone-stats">
+            <p>Hostel: <span id="hostelVal">40%</span></p>
+            <p>Cafeteria: <span id="cafeteriaVal">25%</span></p>
+            <p>Apartments: <span id="apartmentVal">20%</span></p>
+            <p>Farmland: <span id="farmlandVal">15%</span></p>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Anomaly Detection</h2>
+        <div id="anomalyStatusText" class="status-text status-normal">Normal Consumption</div>
+    </div>
+
+    <div class="card">
+        <h2>Admin Notifications</h2>
+        <div id="notificationMsg" class="alert-msg" style="background:#e6f7ff;">No alerts sent</div>
+    </div>
+
+    <div class="card">
+        <h2>Redistribution Engine</h2>
+        <div id="redistributionMsg" class="redist-msg">Balanced Distribution</div>
+    </div>
+
+    <div class="card">
+        <h2>Water Saved Analytics</h2>
+        <div class="stats-grid">
+            <div class="stat-item">
+                <span class="stats-label">Water Saved</span>
+                <span class="stats-value" id="waterSaved">0</span>
+                <span class="stats-label">Liters</span>
+            </div>
+            <div class="stat-item">
+                <span class="stats-label">Money Saved</span>
+                <span class="stats-value" id="moneySaved">0</span>
+                <span class="stats-label">INR</span>
+            </div>
+            <div class="stat-item">
+                <span class="stats-label">CO₂ Reduced</span>
+                <span class="stats-value" id="co2Reduced">0</span>
+                <span class="stats-label">kg</span>
+            </div>
+            <div id="impactBadge" class="impact-badge" style="margin-top: 8px; text-align: center;">No active leak</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Infrastructure Health</h2>
+        <div class="stats-grid">
+            <div class="stat-item">
+                <span class="stats-label">Pipe Health</span>
+                <span class="stats-value" id="pipeHealth">100</span>
+                <span class="stats-label">%</span>
+            </div>
+            <div class="health-bar-container">
+                <div id="healthBar" class="health-bar" style="width: 100%;"></div>
+            </div>
+            <div id="maintenancePrediction" class="prediction-text" style="color: #166534;">Status: Healthy</div>
+            <div class="stat-item">
+                <span class="stats-label">Leak Incidents</span>
+                <span class="stats-value" id="leakIncidents">0</span>
+                <span class="stats-label">total</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="chart-container">
+    <h3>Historical Water Usage Analytics</h3>
+    <canvas id="usageChart" width="900" height="280"></canvas>
+</div>
+<footer>
+    Auto-detecting leak status from ESP32 every 1.5 seconds + automatic toggle every 10 seconds (Normal ↔ Leak)
+</footer>
+
+<script>
+    // ======================== CHART SETUP ========================
+    // Updated: Water usage spike moved from 12 PM to 9 AM as requested
+    const ctx = document.getElementById('usageChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: ["6 AM", "7 AM", "8 AM", "9 AM", "10 AM", "12 PM"],
+            datasets: [{
+                label: "Water Consumption (L/min)",
+                data: [82, 94, 108, 135, 112, 95],
+                borderColor: "#3b82f6",
+                borderWidth: 2.5,
+                pointBackgroundColor: "#1e3a8a",
+                pointBorderColor: "#ffffff",
+                pointRadius: 4,
+                tension: 0.2,
+                fill: true,
+                backgroundColor: "rgba(59,130,246,0.05)"
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    labels: {
+                        font: { size: 11 }
+                    }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return Consumption: ${context.raw} L/min;
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    title: {
+                        display: true,
+                        text: 'Liters per Minute',
+                        color: '#475569',
+                        font: { size: 11 }
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Time of Day',
+                        color: '#475569',
+                        font: { size: 11 }
+                    }
+                }
+            }
+        }
+    });
+
+    // ======================== DOM elements ========================
+    const hostelSpan = document.getElementById('hostelVal');
+    const cafeteriaSpan = document.getElementById('cafeteriaVal');
+    const apartmentSpan = document.getElementById('apartmentVal');
+    const farmlandSpan = document.getElementById('farmlandVal');
+    const anomalyDiv = document.getElementById('anomalyStatusText');
+    const notificationDiv = document.getElementById('notificationMsg');
+    const redistributionDiv = document.getElementById('redistributionMsg');
+    const normalBadge = document.getElementById('normalModeBadge');
+    const leakBadge = document.getElementById('leakModeBadge');
+
+    // New feature DOM elements
+    const waterSavedSpan = document.getElementById('waterSaved');
+    const moneySavedSpan = document.getElementById('moneySaved');
+    const co2ReducedSpan = document.getElementById('co2Reduced');
+    const impactBadge = document.getElementById('impactBadge');
+    const pipeHealthSpan = document.getElementById('pipeHealth');
+    const healthBar = document.getElementById('healthBar');
+    const maintenancePrediction = document.getElementById('maintenancePrediction');
+    const leakIncidentsSpan = document.getElementById('leakIncidents');
+
+    // ======================== STATE ========================
+    let currentMode = "normal";
+    let faketoggleInterval = null;
+    let realFetchInterval = null;
+    
+    // New feature state variables
+    let totalLeakIncidents = 0;
+    let currentPipeHealth = 100;
+    let totalWaterSaved = 0;
+    let totalMoneySaved = 0;
+    let totalCo2Reduced = 0;
+    let leakStartTime = null;
+    let isLeakActive = false;
+
+    // Constants for calculations
+    const WATER_RATE_PER_MINUTE = 50; // Liters per minute saved during leak (estimated)
+    const COST_PER_LITER = 0.5; // INR per liter
+    const CO2_PER_LITER = 0.024; // kg CO2 per liter saved
+
+    // ======================== NEW FEATURE FUNCTIONS ========================
+    function updateWaterSavedAnalytics(leakDurationSeconds) {
+        // Calculate water saved based on leak duration
+        const minutesLeaking = leakDurationSeconds / 60;
+        const waterSavedThisLeak = Math.round(minutesLeaking * WATER_RATE_PER_MINUTE);
+        const moneySavedThisLeak = Math.round(waterSavedThisLeak * COST_PER_LITER);
+        const co2ThisLeak = Math.round((waterSavedThisLeak * CO2_PER_LITER) * 10) / 10;
+        
+        totalWaterSaved += waterSavedThisLeak;
+        totalMoneySaved += moneySavedThisLeak;
+        totalCo2Reduced += co2ThisLeak;
+        
+        waterSavedSpan.innerText = totalWaterSaved.toLocaleString();
+        moneySavedSpan.innerText = totalMoneySaved.toLocaleString();
+        co2ReducedSpan.innerText = totalCo2Reduced.toLocaleString();
+        
+        impactBadge.innerText = Active leak: ${waterSavedThisLeak}L saved in this event;
+        impactBadge.style.background = "#fee2e2";
+        impactBadge.style.color = "#991b1b";
+    }
+    
+    function updateInfrastructureHealth() {
+        // Decrease pipe health based on leak incidents
+        // Each leak reduces health by 5%, minimum 15%
+        const healthDecrement = 5;
+        currentPipeHealth = Math.max(15, 100 - (totalLeakIncidents * healthDecrement));
+        pipeHealthSpan.innerText = currentPipeHealth;
+        
+        // Update health bar
+        healthBar.style.width = currentPipeHealth + '%';
+        if (currentPipeHealth < 40) {
+            healthBar.className = 'health-bar critical';
+            maintenancePrediction.innerText = 'URGENT: Maintenance required immediately';
+            maintenancePrediction.style.color = '#991b1b';
+        } else if (currentPipeHealth < 70) {
+            healthBar.className = 'health-bar warning';
+            maintenancePrediction.innerText = 'Warning: Maintenance recommended soon';
+            maintenancePrediction.style.color = '#ca8a04';
+        } else {
+            healthBar.className = 'health-bar';
+            maintenancePrediction.innerText = 'Status: Healthy - No maintenance needed';
+            maintenancePrediction.style.color = '#166534';
+        }
+    }
+    
+    function recordLeakIncident() {
+        totalLeakIncidents++;
+        leakIncidentsSpan.innerText = totalLeakIncidents;
+        updateInfrastructureHealth();
+    }
+    
+    function startLeakTracking() {
+        if (!isLeakActive) {
+            isLeakActive = true;
+            leakStartTime = Date.now();
+            recordLeakIncident();
+        }
+    }
+    
+    function stopLeakTracking() {
+        if (isLeakActive && leakStartTime) {
+            const leakDuration = (Date.now() - leakStartTime) / 1000;
+            if (leakDuration > 0) {
+                updateWaterSavedAnalytics(leakDuration);
+            }
+            isLeakActive = false;
+            leakStartTime = null;
+            impactBadge.innerText = 'No active leak - System monitoring';
+            impactBadge.style.background = "#dcfce7";
+            impactBadge.style.color = "#166534";
+        }
+    }
+
+    // ======================== CORE UI FUNCTIONS ========================
+    function setNormalMode() {
+        if (currentMode === "normal") return;
+        currentMode = "normal";
+        
+        // Stop leak tracking when switching to normal mode
+        stopLeakTracking();
+        
+        hostelSpan.innerText = "40%";
+        cafeteriaSpan.innerText = "25%";
+        apartmentSpan.innerText = "20%";
+        farmlandSpan.innerText = "15%";
+        
+        anomalyDiv.innerText = "Normal Consumption";
+        anomalyDiv.className = "status-text status-normal";
+        
+        notificationDiv.innerText = "No alerts sent | System stable";
+        notificationDiv.style.background = "#e6f7ff";
+        
+        redistributionDiv.innerText = "Balanced Distribution | Zones nominal";
+        redistributionDiv.style.background = "#eef2ff";
+        
+        normalBadge.classList.add("active-normal");
+        normalBadge.classList.remove("active-leak");
+        leakBadge.classList.remove("active-leak");
+        normalBadge.style.opacity = "1";
+        leakBadge.style.opacity = "0.5";
+        
+        console.log("NORMAL MODE -", new Date().toLocaleTimeString());
+    }
+
+    function setLeakMode(zone = "Hostel Zone") {
+        if (currentMode === "leak") return;
+        currentMode = "leak";
+        
+        // Start leak tracking when leak is detected
+        startLeakTracking();
+        
+        hostelSpan.innerText = "20% (REDUCED)";
+        cafeteriaSpan.innerText = "30% (INCREASED)";
+        apartmentSpan.innerText = "30% (INCREASED)";
+        farmlandSpan.innerText = "20% (INCREASED)";
+        
+        anomalyDiv.innerText = "LEAK / ABNORMAL USAGE DETECTED";
+        anomalyDiv.className = "status-text status-leak";
+        
+        notificationDiv.innerText = URGENT: ${zone} LEAK detected! Admin notified. Emergency valves closing.;
+        notificationDiv.style.background = "#ffe6e6";
+        notificationDiv.style.borderLeft = "4px solid #dc2626";
+        
+        redistributionDiv.innerText = "EMERGENCY REDISTRIBUTION: Hostel reduced 20% · Reserve tanks activated · Non-essential supply cut";
+        redistributionDiv.style.background = "#fff0e0";
+        
+        leakBadge.classList.add("active-leak");
+        leakBadge.classList.remove("active-normal");
+        normalBadge.classList.remove("active-normal");
+        normalBadge.style.opacity = "0.5";
+        leakBadge.style.opacity = "1";
+        
+        console.log("LEAK MODE ACTIVATED -", new Date().toLocaleTimeString());
+    }
+
+    // Manual override for presentation
+    window.manualSetNormal = function() {
+        setNormalMode();
+        console.log("MANUAL: Forced to NORMAL mode");
+    }
+    
+    window.manualSetLeak = function() {
+        setLeakMode("Hostel Zone (Manual Override)");
+        console.log("MANUAL: Forced to LEAK mode");
+    }
+
+    // ======================== FAKE TOGGLE: every 10 seconds flip mode ========================
+    function startFakeToggle() {
+        if (faketoggleInterval) clearInterval(faketoggleInterval);
+        faketoggleInterval = setInterval(() => {
+            if (currentMode === "normal") {
+                setLeakMode("Simulated Leak (Demo Toggle)");
+                console.log("FAKE TOGGLE: switching to LEAK mode after 10s");
+            } else {
+                setNormalMode();
+                console.log("FAKE TOGGLE: switching to NORMAL mode after 10s");
+            }
+        }, 10000);
+    }
+
+    // ======================== ESP32 REAL DETECTION ========================
+    async function detectFromESP32() {
+        try {
+            const response = await fetch("http://esp32.invalid/", {
+                cache: 'no-store',
+                headers: { 'Cache-Control': 'no-cache' }
+            });
+            
+            const text = await response.text();
+            console.log("ESP32 Response snippet:", text.substring(0, 500));
+            
+            const hasLeak1 = text.includes("Alert Status - Leak Detected");
+            const hasLeak2 = text.includes("Leak Detected");
+            const hasLeak3 = text.toLowerCase().includes("leak") && text.toLowerCase().includes("detected");
+            const hasLeak4 = text.includes("LEAK");
+            
+            let zone = "Water System";
+            if (text.toLowerCase().includes("hostel")) zone = "Hostel Zone";
+            else if (text.toLowerCase().includes("cafeteria")) zone = "Cafeteria Zone";
+            else if (text.toLowerCase().includes("apartment")) zone = "Apartments Zone";
+            else if (text.toLowerCase().includes("farm")) zone = "Farmland Zone";
+            
+            if (hasLeak1 || hasLeak2 || hasLeak3 || hasLeak4) {
+                console.log("LEAK DETECTED in ESP32 data!");
+                setLeakMode(zone);
+                return;
+            }
+            
+            const hasNormal = text.includes("Normal Status") || 
+                             (text.includes("NORMAL MODE") && !hasLeak1);
+            
+            if (hasNormal) {
+                setNormalMode();
+                console.log("NORMAL mode confirmed");
+            }
+            
+        } catch (error) {
+            console.log("Fetch error:", error.message);
+        }
+    }
+
+    // ======================== SETUP & START ========================
+    setNormalMode();
+    startFakeToggle();
+    
+    const espIframe = document.getElementById('espFrame');
+    if (espIframe) {
+        espIframe.addEventListener('load', () => {
+            console.log("ESP32 Dashboard reloaded - checking for leak status...");
+            setTimeout(detectFromESP32, 500);
+        });
+    }
+    
+    detectFromESP32();
+    
+    if (realFetchInterval) clearInterval(realFetchInterval);
+    realFetchInterval = setInterval(detectFromESP32, 1500);
+    
+    console.log("Dashboard READY - Polling ESP32 every 1.5 seconds + FAKE TOGGLE every 10 seconds");
+    console.log("Water usage spike now shown at 9 AM (peak: 135 L/min)");
+</script>
+</body>
+</html>

@@ -1,0 +1,187 @@
+import time
+import random
+
+# -------------------------
+# ZONE CONFIG
+# -------------------------
+zone_profiles = {
+    0: {'name': 'Hostel', 'peak_hr': [6,7,8,20,21], 'priority': 2},
+    1: {'name': 'Cafe', 'peak_hr': [12,13,18,19], 'priority': 1},
+    2: {'name': 'Apartment', 'peak_hr': [17,18,19,20], 'priority': 3}
+}
+
+# -------------------------
+# STATE
+# -------------------------
+baselines = [[10.0, 2.0] for _ in range(3)]
+alpha = 0.15
+min_std = 0.5
+cont_flow_count = [0]*3
+cycle = 0
+
+print("🚀 Smart Water Anomaly System Started")
+
+# -------------------------
+# SIMULATED FLOW
+# -------------------------
+def read_flow(z):
+    base = baselines[z][0]
+    noise = random.uniform(-2, 2)
+
+    # Inject anomaly in Zone 1 every few cycles
+    if cycle % 8 == 0 and z == 1:
+        return base * 2.5
+
+    return max(0, base + noise)
+
+# -------------------------
+# CONTEXT
+# -------------------------
+def read_context():
+    t = random.randint(25, 35)
+    h = random.randint(50, 80)
+    return t, h
+
+def is_peak(z, hr):
+    return hr in zone_profiles[z]['peak_hr']
+
+# -------------------------
+# UPDATE BASELINE
+# -------------------------
+def update_baseline(flow, z):
+    mean_old, std_old = baselines[z]
+    mean_new = alpha * flow + (1-alpha) * mean_old
+    std_new = alpha * abs(flow - mean_new) + (1-alpha) * std_old
+    baselines[z] = [mean_new, max(std_new, min_std)]
+
+# -------------------------
+# ANOMALY ENGINE
+# -------------------------
+def anomaly_engine(flow, z, hr, t, h):
+    mean, std = baselines[z]
+
+    dev_pct = ((flow - mean) / mean * 100) if mean else 0
+    z_score = abs(flow - mean) / max(std, min_std)
+
+    # weights
+    time_w = 1.5 if not is_peak(z, hr) else 0.7
+    weather_w = 1.5 if h > 70 and flow > mean else 1.0
+    rate_w = 1.8 if abs(dev_pct) > 50 else 1.0
+
+    score = min(100, z_score * (time_w + weather_w + rate_w) * 10)
+
+    reasons = []
+    if time_w > 1.2:
+        reasons.append("off-peak usage")
+    if weather_w > 1.2:
+        reasons.append("weather mismatch")
+    if rate_w > 1.5:
+        reasons.append("sudden spike")
+
+    # Continuous flow check
+    if flow > mean * 1.2:
+        cont_flow_count[z] += 1
+    else:
+        cont_flow_count[z] = 0
+
+    if cont_flow_count[z] > 4:
+        reasons.append("continuous high usage")
+        score += 10
+
+    # -------------------------
+    # ADVANCED CLASSIFICATION
+    # -------------------------
+    if "continuous high usage" in reasons:
+        anomaly_type = "Leak"
+
+    elif "off-peak usage" in reasons and "sudden spike" in reasons:
+        anomaly_type = "Misuse (Off-time Spike)"
+
+    elif "off-peak usage" in reasons:
+        anomaly_type = "Misuse"
+
+    elif "sudden spike" in reasons:
+        anomaly_type = "Burst / Sudden Usage"
+
+    elif "weather mismatch" in reasons:
+        anomaly_type = "Environmental Anomaly"
+
+    elif len(reasons) > 1:
+        anomaly_type = "Mixed Anomaly"
+
+    else:
+        anomaly_type = "Unclassified (Needs Analysis)"
+
+    return score > 70, score, reasons, dev_pct, anomaly_type
+
+# -------------------------
+# DECISION SYSTEM
+# -------------------------
+def decide_action(z, score):
+    prio = zone_profiles[z]['priority']
+
+    if score > 90:
+        reduce = 50
+    elif score > 75:
+        reduce = 30
+    else:
+        reduce = 0
+
+    # Protect high-priority zone
+    if prio == 3:
+        reduce = min(reduce, 10)
+
+    # Prediction
+    tank_capacity = 500
+    remaining = 300
+
+    flow = baselines[z][0]
+
+    if flow > 0:
+        pred = int(remaining / flow)
+    else:
+        pred = "N/A"
+
+    return f"Reduce {reduce}% | Est empty in {pred} min"
+
+# -------------------------
+# MAIN LOOP
+# -------------------------
+while True:
+    now = time.localtime()
+    hr = now[3]
+
+    t, h = read_context()
+
+    flows = [read_flow(z) for z in range(3)]
+
+    print("\n📊 Current Flows:", [round(f,1) for f in flows])
+
+    alert = False
+
+    for z, flow in enumerate(flows):
+        update_baseline(flow, z)
+
+        is_anom, score, reasons, dev, atype = anomaly_engine(flow, z, hr, t, h)
+
+        if is_anom:
+            alert = True
+            action = decide_action(z, score)
+
+            confidence = min(100, score + 5)
+
+            print(f"🚨 Zone {z} ({zone_profiles[z]['name']})")
+            print(f"   Type: {atype}")
+            print(f"   Score: {int(score)}%")
+            print(f"   Confidence: {int(confidence)}%")
+            print(f"   Deviation: {int(dev)}%")
+            print(f"   Reasons: {', '.join(reasons)}")
+            print(f"   Action: {action}")
+
+    if alert:
+        print("🧠 System Decision: Redistribution Activated")
+    else:
+        print("🧠 System Stable")
+
+    time.sleep(5)
+    cycle += 1
